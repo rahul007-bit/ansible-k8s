@@ -1,4 +1,4 @@
-# Base system configuration
+# Base system configurations
 
 Foundational OS tasks executed across all nodes before container runtime and Kubernetes packages are installed.
 
