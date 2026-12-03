@@ -6,6 +6,7 @@ Foundational OS tasks executed across all nodes before container runtime and Kub
 
 1. **Kernel modules:**
    - Loads `overlay` and `br_netfilter` modules immediately via `modprobe` and persists them in `/etc/modules-load.d/containerd.conf` or `/etc/modules-load.d/crio.conf`.
+   - On RHEL 10+, `br_netfilter` is not in the base kernel. The play installs `kernel-modules-extra` matching the running kernel and `iptables-nft` (the host `iptables` binary is absent by default). Offline installs must include both packages in the bundle, or the play fails early.
 
 2. **Sysctl network routing:**
    - Configures `/etc/sysctl.d/kubernetes.conf` with:

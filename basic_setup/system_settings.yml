@@ -80,6 +80,51 @@
         backup: true
         create: true
         mode: "0644"
+    # RHEL 10+: br_netfilter is not in the base kernel package, it ships in
+    # kernel-modules-extra (pinned to the running kernel so modprobe finds it).
+    # iptables-nft provides the host `iptables` binary that the CNI portmap
+    # plugin, kubelet and the reset playbook call; RHEL 10 does not install it.
+    - name: Check whether br_netfilter module is available (RHEL 10+)
+      ansible.builtin.command: modinfo br_netfilter
+      register: br_netfilter_modinfo
+      failed_when: false
+      changed_when: false
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - ansible_facts['distribution_major_version'] | int >= 10
+
+    - name: Check whether iptables binary is present (RHEL 10+)
+      ansible.builtin.command: rpm -q iptables-nft
+      register: iptables_nft_check
+      failed_when: false
+      changed_when: false
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - ansible_facts['distribution_major_version'] | int >= 10
+
+    - name: Install kernel-modules-extra and iptables-nft (RHEL 10+, online)
+      ansible.builtin.dnf:
+        name: >-
+          {{ (['kernel-modules-extra-' ~ ansible_facts['kernel']] if br_netfilter_modinfo.rc != 0 else [])
+             + (['iptables-nft'] if iptables_nft_check.rc != 0 else []) }}
+        state: present
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - ansible_facts['distribution_major_version'] | int >= 10
+        - not (offline_install | default(false) | bool)
+        - br_netfilter_modinfo.rc != 0 or iptables_nft_check.rc != 0
+
+    - name: Fail early if RHEL 10 offline node lacks required packages
+      ansible.builtin.fail:
+        msg: >-
+          RHEL 10 needs kernel-modules-extra (matching kernel {{ ansible_facts['kernel'] }},
+          provides br_netfilter) and iptables-nft. Add them to the offline package bundle.
+      when:
+        - ansible_facts['os_family'] == 'RedHat'
+        - ansible_facts['distribution_major_version'] | int >= 10
+        - offline_install | default(false) | bool
+        - br_netfilter_modinfo.rc != 0 or iptables_nft_check.rc != 0
+
     - name: Add the overlay module
       community.general.modprobe:
         name: overlay

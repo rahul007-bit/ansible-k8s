@@ -106,7 +106,8 @@
 
     # Step 6: Reset firewall and network interfaces (Optional)
     - name: Remove firewall rules related to Kubernetes
-      ansible.builtin.command: iptables -F
+      # RHEL 10 does not install iptables by default; skip when absent.
+      ansible.builtin.shell: command -v iptables >/dev/null 2>&1 && iptables -F || true
       changed_when: false
       ignore_errors: true
 
