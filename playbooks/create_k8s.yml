@@ -50,10 +50,23 @@
       register: kube_admin_conf
       when: inventory_hostname == groups['controlplane'][0]
 
+    # Without --kubernetes-version kubeadm asks dl.k8s.io for the latest patch
+    # (e.g. v1.36.7) even when v1.36.3 is installed, then pulls those images from
+    # registry.k8s.io instead of using the offline bundle. Pin to the installed
+    # kubeadm version so offline installs use the images already loaded.
+    - name: Get installed kubeadm version (offline)
+      ansible.builtin.command: kubeadm version -o short
+      register: kubeadm_installed_version
+      changed_when: false
+      when:
+        - inventory_hostname == groups['controlplane'][0]
+        - offline_install | bool
+
     - name: Init cluster on first control plane node
       ansible.builtin.command: >-
         kubeadm init
         --pod-network-cidr={{ pod_network_cidr }}
+        {% if offline_install | bool %}--kubernetes-version={{ kubeadm_installed_version.stdout | trim }}{% endif %}
         --control-plane-endpoint={{ control_plane_endpoint }}:6443
         --upload-certs
         --ignore-preflight-errors={{ ignore_preflight_errors }}
