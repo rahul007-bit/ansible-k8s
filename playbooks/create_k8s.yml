@@ -14,6 +14,8 @@
       ansible.builtin.include_tasks: ../basic_setup/system_settings.yml
     - name: Installing Kubernetes packages
       ansible.builtin.include_tasks: ../tasks/install_kubernetes.yml
+    - name: Loading kernel modules and applying sysctl
+      ansible.builtin.include_tasks: ../tasks/network_kernel_modules.yml
     - name: Importing crio tasks
       ansible.builtin.include_tasks: ../crio/cri-o.yml
       when: runtime == "crio"
